@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#020203" />
+  <title>Botanical Point Lines</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-core: #020203;
+      --bg-glow: #07070a;
+      --surface-glass: rgba(255, 255, 255, 0.035);
+      --surface-hover: rgba(255, 255, 255, 0.08);
+      --surface-active: rgba(255, 255, 255, 0.14);
+      --border-subtle: rgba(255, 255, 255, 0.16);
+      --border-hover: rgba(255, 255, 255, 0.44);
+      --border-active: rgba(255, 255, 255, 0.74);
+      --text-primary: rgba(255, 255, 255, 0.9);
+      --text-muted: rgba(255, 255, 255, 0.62);
+      --text-faint: rgba(255, 255, 255, 0.42);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-core);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* -----------------------------------------------------------------------
+       Canvas & Vignette
+    ----------------------------------------------------------------------- */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, var(--bg-glow) 0%, var(--bg-core) 65%, #000 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.72) 100%);
+      z-index: 2;
+    }
+
+    /* -----------------------------------------------------------------------
+       Gallery HUD
+    ----------------------------------------------------------------------- */
+    .ui-stage {
+      transition: opacity 0.8s ease;
+    }
+
+    body.intro-active .ui-stage {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .header-label {
+      position: fixed;
+      top: max(22px, env(safe-area-inset-top, 22px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      font-family: var(--font-display);
+      font-weight: 300;
+      font-size: clamp(11px, 1.3vw, 13px);
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.72);
+      white-space: nowrap;
+      text-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
+    }
+
+    .intro-hint {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      pointer-events: none;
+      font-family: var(--font-display);
+      font-weight: 300;
+      font-size: 13px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--text-faint);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .intro-hint.hidden {
+      opacity: 0;
+      transform: translate(-50%, -44%);
+    }
+
+    .controls-bar {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+      padding: 6px 10px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .controls-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .flower-btn {
+      flex: 0 0 auto;
+      appearance: none;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-weight: 300;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .flower-btn:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+      background: var(--surface-hover);
+    }
+
+    .flower-btn:focus-visible {
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+    }
+
+    .flower-btn.active {
+      background: var(--surface-active);
+      border-color: var(--border-active);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
+    }
+
+    .util-actions {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      right: max(18px, env(safe-area-inset-right, 18px));
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+
+    .util-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-glass);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .util-btn:hover {
+      border-color: var(--border-hover);
+      color: #fff;
+      background: var(--surface-hover);
+    }
+
+    .util-btn.active {
+      border-color: var(--border-active);
+      color: #fff;
+      background: var(--surface-active);
+    }
+
+    .util-btn:focus-visible {
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+    }
+
+    .util-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* -----------------------------------------------------------------------
+       Welcome Overlay
+    ----------------------------------------------------------------------- */
+    .welcome-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 48%, rgba(8, 8, 12, 0.35) 0%, rgba(2, 2, 3, 0.78) 100%);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .welcome-overlay.leaving {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .welcome-card {
+      max-width: 520px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .welcome-text {
+      font-family: var(--font-display);
+      font-weight: 300;
+      font-size: clamp(17px, 2.6vw, 23px);
+      line-height: 1.65;
+      letter-spacing: 0.03em;
+      color: var(--text-primary);
+      text-shadow: 0 0 28px rgba(255, 255, 255, 0.14);
+    }
+
+    .welcome-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 12px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      padding: 12px 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .welcome-btn:hover {
+      background: var(--surface-active);
+      border-color: rgba(255, 255, 255, 0.65);
+      color: #ffffff;
+      box-shadow: 0 0 24px rgba(255, 255, 255, 0.16);
+      transform: translateY(-1px);
+    }
+
+    .welcome-btn:focus-visible {
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+    }
+
+    /* -----------------------------------------------------------------------
+       Responsive & Touch Ergonomics
+    ----------------------------------------------------------------------- */
+    @media (pointer: coarse) {
+      .flower-btn {
+        padding: 9px 16px;
+        font-size: 13px;
+      }
+      .util-btn {
+        width: 40px;
+        height: 40px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .controls-bar {
+        bottom: max(14px, env(safe-area-inset-bottom, 14px));
+        left: max(10px, env(safe-area-inset-left, 10px));
+        right: max(10px, env(safe-area-inset-right, 10px));
+        transform: none;
+        max-width: none;
+        justify-content: flex-start;
+        padding: 6px 4px;
+      }
+
+      .util-actions {
+        top: max(16px, env(safe-area-inset-top, 16px));
+        right: max(14px, env(safe-area-inset-right, 14px));
+        bottom: auto;
+      }
+
+      .header-label {
+        top: max(22px, env(safe-area-inset-top, 22px));
+        font-size: 11px;
+        letter-spacing: 0.24em;
+      }
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .header-label { top: 12px; font-size: 10px; }
+      .controls-bar { bottom: 10px; }
+      .util-actions { top: 10px; bottom: auto; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="intro-active">
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <div class="welcome-overlay" id="welcome-overlay" role="dialog" aria-modal="true" aria-label="Pesan pembuka">
+    <div class="welcome-card">
+      <p class="welcome-text">
+        “Hello, these flowers are for you.<br />
+        Maybe another day, I can give you real flowers again.”
+      </p>
+      <button class="welcome-btn" id="welcome-btn" type="button">Open Flowers</button>
+    </div>
+  </div>
+
+  <div class="header-label ui-stage" id="header-label">BOTANICAL · POINT LINES</div>
+  <div class="intro-hint ui-stage" id="intro-hint">Pilih bunga</div>
+
+  <nav class="controls-bar ui-stage" id="controls-bar" aria-label="Pilih bunga"></nav>
+
+  <div class="util-actions ui-stage">
+    <button class="util-btn active" id="btn-autorotate" type="button" title="Putar otomatis" aria-label="Putar otomatis" aria-pressed="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <polyline points="21 3 21 9 15 9" />
+      </svg>
+    </button>
+    <button class="util-btn" id="btn-screenshot" type="button" title="Simpan PNG" aria-label="Simpan tangkapan layar PNG">
+      <svg viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. CONFIGURATION & DEVICE TIERING
+    // =========================================================================
+    const isMobile = window.innerWidth < 900 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hwCores = navigator.hardwareConcurrency || 4;
+    const devMem = navigator.deviceMemory || 4;
+    const isLowEnd = (isMobile && (hwCores <= 4 || devMem <= 3)) || hwCores <= 2;
+
+    const PARTICLE_COUNT = isLowEnd ? 48000 : (isMobile ? 76000 : 125000);
+    const VERTEX_COUNT = PARTICLE_COUNT * 2;
+    const TRANSITION_DURATION = prefersReducedMotion ? 0.01 : 2.5;
+    const GOLDEN_ANGLE = 2.39996323;
+
+    let maxPixelRatio = isLowEnd ? 1.35 : (isMobile ? 1.6 : 2.0);
+    let currentPixelRatio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+
+    // =========================================================================
+    // 2. MATH & SEEDED PRNG
+    // =========================================================================
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s += 0x6D2B79F5;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function hash3(x, y, z) {
+      const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+      return h - Math.floor(h);
+    }
+
+    function smoothNoise2D(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = hash3(ix, iy, 0);
+      const b = hash3(ix + 1, iy, 0);
+      const c = hash3(ix, iy + 1, 0);
+      const d = hash3(ix + 1, iy + 1, 0);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (x, min, max) => (x < min ? min : x > max ? max : x);
+
+    function lerpColorInto(c1, c2, t, out) {
+      out[0] = c1[0] + (c2[0] - c1[0]) * t;
+      out[1] = c1[1] + (c2[1] - c1[1]) * t;
+      out[2] = c1[2] + (c2[2] - c1[2]) * t;
+      return out;
+    }
+
+    // =========================================================================
+    // 3. PARTICLE COLLECTOR & ZERO-GC GEOMETRY HELPERS
+    // =========================================================================
+    class ParticleCollector {
+      constructor(maxParticles, seed = 42) {
+        this.max = maxParticles;
+        this.count = 0;
+        this.pos = new Float32Array(maxParticles * 3);
+        this.dir = new Float32Array(maxParticles * 3);
+        this.col = new Float32Array(maxParticles * 3);
+        this.rng = createRng(seed);
+      }
+
+      add(px, py, pz, dx, dy, dz, r, g, b) {
+        if (this.count >= this.max) return;
+        const i3 = this.count * 3;
+        this.pos[i3] = px;
+        this.pos[i3 + 1] = py;
+        this.pos[i3 + 2] = pz;
+        this.dir[i3] = dx;
+        this.dir[i3 + 1] = dy;
+        this.dir[i3 + 2] = dz;
+        this.col[i3] = r;
+        this.col[i3 + 1] = g;
+        this.col[i3 + 2] = b;
+        this.count++;
+      }
+
+      fillRemainingWithDust() {
+        const rng = this.rng;
+        while (this.count < this.max) {
+          const theta = rng() * Math.PI * 2;
+          const phi = Math.acos(2 * rng() - 1);
+          const rad = 2.8 + Math.pow(rng(), 0.7) * 6.5;
+          const sinPhi = Math.sin(phi);
+          const px = rad * sinPhi * Math.cos(theta);
+          const py = (rng() - 0.5) * 7.5;
+          const pz = rad * sinPhi * Math.sin(theta);
+          const len = 0.015 + rng() * 0.025;
+          const a = rng() * Math.PI * 2;
+          const b = 0.14 + rng() * 0.22;
+          this.add(
+            px, py, pz,
+            Math.cos(a) * len, Math.sin(a) * len * 0.5, (rng() - 0.5) * len,
+            b * 0.85, b * 0.88, b
+          );
+        }
+      }
+    }
+
+    // Reusable scratch objects to avoid GC pauses during procedural generation
+    const _v = new THREE.Vector3();
+    const _d = new THREE.Vector3();
+    const _vUp = new THREE.Vector3(0, 1, 0);
+    const _vZ = new THREE.Vector3(0, 0, 1);
+    const _vPt = new THREE.Vector3();
+    const _vPtNext = new THREE.Vector3();
+    const _vTan = new THREE.Vector3();
+    const _vSide = new THREE.Vector3();
+    const _vBinorm = new THREE.Vector3();
+    const _vHead = new THREE.Vector3();
+    const _vMid = new THREE.Vector3();
+    const _vNorm = new THREE.Vector3();
+    const _mHead = new THREE.Matrix4();
+    const _mSub = new THREE.Matrix4();
+    const _mRotY = new THREE.Matrix4();
+    const _mRotX = new THREE.Matrix4();
+    const _mTrans = new THREE.Matrix4();
+    const _nMat = new THREE.Matrix3();
+    const _euler = new THREE.Euler();
+    const _quat = new THREE.Quaternion();
+    const _cA = [0, 0, 0];
+    const _cB = [0, 0, 0];
+    const _cWhiteRose = [1.0, 0.93, 0.96];
+    const _cStemBase = [0.10, 0.30, 0.06];
+    const _cStemTip = [0.26, 0.58, 0.14];
+
+    function addTransformed(out, matrix, normalMat, lx, ly, lz, dx, dy, dz, col, br = 1.0) {
+      _v.set(lx, ly, lz).applyMatrix4(matrix);
+      _d.set(dx, dy, dz).applyMatrix3(normalMat);
+      out.add(_v.x, _v.y, _v.z, _d.x, _d.y, _d.z, col[0] * br, col[1] * br, col[2] * br);
+    }
+
+    function setHeadMatrix(pos, rot, targetMat) {
+      _euler.set(rot[0], rot[1], rot[2]);
+      _quat.setFromEuler(_euler);
+      targetMat.compose(_v.set(pos[0], pos[1], pos[2]), _quat, _vAOne);
+      return targetMat;
+    }
+    const _vAOne = new THREE.Vector3(1, 1, 1);
+
+    function buildStem(out, p0, p1, p2, radiusBase, radiusTip, lineCount, colBase, colTip) {
+      const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+      const rng = out.rng;
+      const segs = Math.max(12, Math.floor(lineCount / 18));
+      const perSeg = Math.max(1, Math.floor(lineCount / segs));
+
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs;
+        const t1 = (i + 1) / segs;
+        curve.getPoint(t0, _vPt);
+        curve.getPoint(t1, _vPtNext);
+        curve.getTangent(t0, _vTan).normalize();
+
+        _vSide.crossVectors(_vTan, _vZ);
+        if (_vSide.lengthSq() < 0.001) _vSide.set(1, 0, 0);
+        _vSide.normalize();
+        _vBinorm.crossVectors(_vTan, _vSide).normalize();
+
+        const rad = lerp(radiusBase, radiusTip, t0);
+        const sx = _vPtNext.x - _vPt.x;
+        const sy = _vPtNext.y - _vPt.y;
+        const sz = _vPtNext.z - _vPt.z;
+
+        for (let j = 0; j < perSeg; j++) {
+          const ang = rng() * Math.PI * 2;
+          const rOff = rad * (0.45 + 0.55 * rng());
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          const ox = (_vSide.x * ca + _vBinorm.x * sa) * rOff;
+          const oy = (_vSide.y * ca + _vBinorm.y * sa) * rOff;
+          const oz = (_vSide.z * ca + _vBinorm.z * sa) * rOff;
+
+          const fiberLen = 0.75 + rng() * 0.65;
+          lerpColorInto(colBase, colTip, clamp(t0 + (rng() - 0.5) * 0.15, 0, 1), _cA);
+          const br = 0.8 + rng() * 0.4;
+          out.add(
+            _vPt.x + ox, _vPt.y + oy, _vPt.z + oz,
+            sx * fiberLen, sy * fiberLen, sz * fiberLen,
+            _cA[0] * br, _cA[1] * br, _cA[2] * br
+          );
+        }
+      }
+    }
+
+    function addConvergingStem(out, stemBase, targetPos, rBase, rTip, count, colBase = _cStemBase, colTip = _cStemTip) {
+      _vHead.set(targetPos[0], targetPos[1], targetPos[2]);
+      _vMid.copy(stemBase).lerp(_vHead, 0.5);
+      _vMid.x *= 0.55;
+      _vMid.z -= 0.08;
+      buildStem(out, stemBase, _vMid, _vHead, rBase, rTip, count, colBase, colTip);
+    }
+
+    function buildLeaf(out, matrix, length, width, arch, count, colBase, colTip, colEdge) {
+      const rng = out.rng;
+      _nMat.getNormalMatrix(matrix);
+      for (let i = 0; i < count; i++) {
+        const u = Math.pow(rng(), 0.9);
+        const v = rng() * 2 - 1;
+        const profile = Math.sin(Math.pow(u, 0.75) * Math.PI) * (1 - 0.25 * u);
+        const w = width * profile;
+
+        const lx = v * w;
+        const ly = u * length;
+        const lz = -arch * u * u + 0.06 * Math.abs(v) * profile;
+
+        const u2 = Math.min(1, u + 0.04);
+        const prof2 = Math.sin(Math.pow(u2, 0.75) * Math.PI) * (1 - 0.25 * u2);
+        const dx = v * width * prof2 - lx;
+        const dy = u2 * length - ly;
+        const dz = (-arch * u2 * u2 + 0.06 * Math.abs(v) * prof2) - lz;
+
+        lerpColorInto(colBase, colTip, u, _cA);
+        if (Math.abs(v) > 0.84 && colEdge) {
+          lerpColorInto(_cA, colEdge, 0.55, _cA);
+        }
+        const scale = 0.9 + rng() * 0.6;
+        addTransformed(out, matrix, _nMat, lx, ly, lz, dx * scale, dy * scale, dz * scale, _cA, 0.82 + rng() * 0.36);
+      }
+    }
+
+    function addLeafRing(out, count, yBase, yStep, radius, rotX, length, width, arch, perLeaf, colBase, colTip, colEdge) {
+      for (let l = 0; l < count; l++) {
+        const ang = (l / count) * Math.PI * 2 + 0.3;
+        _mSub.makeTranslation(Math.cos(ang) * radius, yBase + (l % 3) * yStep, Math.sin(ang) * radius)
+          .multiply(_mRotY.makeRotationY(ang))
+          .multiply(_mRotX.makeRotationX(rotX + (l % 2) * 0.14));
+        buildLeaf(out, _mSub, length, width, arch, perLeaf, colBase, colTip, colEdge);
+      }
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL FLOWER GENERATORS
+    // =========================================================================
+    function buildLilyPetal(out, matrix, length, width, curl, count, colBase, colMid, colTip, colEdge, withSpots = true) {
+      const rng = out.rng;
+      _nMat.getNormalMatrix(matrix);
+      const fiberCount = Math.floor(count * 0.78);
+      const fuzzyCount = count - fiberCount;
+
+      const evalPetal = (u, v, target) => {
+        const env = Math.sin(Math.pow(u, 0.7) * Math.PI) * (1 - 0.18 * u);
+        const angle = u * curl;
+        const r = u * length;
+        const wave = Math.sin(u * 10.0 + v * 3.0) * 0.025 * Math.abs(v) * env;
+        target[0] = v * width * env;
+        target[1] = Math.sin(angle * 0.55 + 0.28) * r * 0.85 + r * 0.35;
+        target[2] = (1 - Math.cos(angle)) * length * 0.48 - 0.08 * (1 - v * v) * env + wave;
+      };
+
+      const p0 = [0, 0, 0];
+      const p1 = [0, 0, 0];
+
+      for (let i = 0; i < fiberCount; i++) {
+        const u = Math.pow(rng(), 0.85);
+        const v = rng() * 2 - 1;
+        evalPetal(u, v, p0);
+        evalPetal(Math.min(1, u + 0.035), v, p1);
+        const s = 0.8 + rng() * 0.8;
+
+        if (u < 0.45) lerpColorInto(colBase, colMid, u / 0.45, _cA);
+        else lerpColorInto(colMid, colTip, (u - 0.45) / 0.55, _cA);
+        lerpColorInto(_cA, colEdge, Math.pow(Math.abs(v), 1.6) * 0.65, _cA);
+
+        if (withSpots && u > 0.12 && u < 0.55 && Math.abs(v) < 0.65) {
+          if (smoothNoise2D(u * 26.0 + 3.1, v * 18.0 + 7.4) > 0.74) {
+            _cA[0] *= 0.28; _cA[1] *= 0.12; _cA[2] *= 0.18;
+          }
+        }
+
+        addTransformed(
+          out, matrix, _nMat,
+          p0[0], p0[1], p0[2],
+          (p1[0] - p0[0]) * s, (p1[1] - p0[1]) * s, (p1[2] - p0[2]) * s,
+          _cA, 0.85 + rng() * 0.35
+        );
+      }
+
+      for (let i = 0; i < fuzzyCount; i++) {
+        const u = 0.06 + rng() * 0.92;
+        const side = rng() < 0.5 ? -1 : 1;
+        const v = side * (0.88 + rng() * 0.12);
+        evalPetal(u, v, p0);
+        evalPetal(u, v - side * 0.08, p1);
+
+        let nx = p0[0] - p1[0], ny = p0[1] - p1[1], nz = p0[2] - p1[2];
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        const hair = (0.045 + Math.pow(rng(), 1.4) * 0.15) * (0.5 + 0.5 * Math.sin(u * Math.PI));
+        lerpColorInto(colEdge, _cWhiteRose, 0.4 + rng() * 0.5, _cA);
+        addTransformed(
+          out, matrix, _nMat,
+          p0[0], p0[1], p0[2],
+          nx * hair + (rng() - 0.5) * 0.04, ny * hair + (rng() - 0.5) * 0.04, nz * hair + (rng() - 0.5) * 0.04,
+          _cA
+        );
+      }
+    }
+
+    function buildLilyHead(out, headMatrix, scale, petalParticles, isBud = false) {
+      const rng = out.rng;
+
+      if (isBud) {
+        for (let p = 0; p < 5; p++) {
+          _mSub.copy(headMatrix)
+            .multiply(_mRotY.makeRotationY((p / 5) * Math.PI * 2))
+            .multiply(_mRotX.makeRotationX(0.18));
+          buildLilyPetal(
+            out, _mSub, 1.15 * scale, 0.24 * scale, 0.22,
+            Math.floor(petalParticles * 0.16),
+            [0.28, 0.48, 0.08], [0.62, 0.72, 0.14], [0.85, 0.82, 0.22], [0.95, 0.88, 0.42], false
+          );
+        }
+        return;
+      }
+
+      for (let p = 0; p < 6; p++) {
+        const isInner = p % 2 === 1;
+        const rotY = (p / 6) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+        _mSub.copy(headMatrix)
+          .multiply(_mRotY.makeRotationY(rotY))
+          .multiply(_mRotX.makeRotationX(isInner ? 0.82 : 0.96));
+
+        buildLilyPetal(
+          out, _mSub,
+          (isInner ? 1.48 : 1.56) * scale,
+          (isInner ? 0.44 : 0.40) * scale,
+          isInner ? 1.15 : 1.32,
+          Math.floor(petalParticles / 6),
+          [0.36, 0.02, 0.10], [0.92, 0.06, 0.28], [0.98, 0.28, 0.52], [1.0, 0.72, 0.84], true
+        );
+      }
+
+      // 6 arching stamens + 1 central pistil
+      _nMat.getNormalMatrix(headMatrix);
+      const perStamen = Math.floor((petalParticles * 0.12) / 7);
+      const cPis0 = [0.45, 0.75, 0.12], cPis1 = [0.75, 0.92, 0.25];
+      const cSta0 = [0.55, 0.78, 0.14], cSta1 = [0.95, 0.88, 0.18];
+      const cAnther = [1.0, 0.52, 0.06], cStigma = [0.85, 0.92, 0.25];
+
+      for (let s = 0; s < 7; s++) {
+        const isPistil = s === 6;
+        const ang = (s / 6) * Math.PI * 2 + 0.26;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const len = (isPistil ? 1.05 : 0.92) * scale;
+        const spread = isPistil ? 0.05 : 0.34 * scale;
+
+        for (let i = 0; i < perStamen; i++) {
+          const t = rng();
+          const r = spread * Math.sin(t * Math.PI * 0.65);
+          lerpColorInto(isPistil ? cPis0 : cSta0, isPistil ? cPis1 : cSta1, t, _cA);
+          addTransformed(
+            out, headMatrix, _nMat,
+            (isPistil ? 0 : ca * r) + (rng() - 0.5) * 0.015,
+            t * len,
+            (isPistil ? 0 : sa * r) + (rng() - 0.5) * 0.015,
+            ca * 0.01, 0.05 * scale, sa * 0.01, _cA
+          );
+        }
+
+        const tipR = spread * Math.sin(Math.PI * 0.65);
+        const tipX = isPistil ? 0 : ca * tipR;
+        const tipZ = isPistil ? 0 : sa * tipR;
+        const antherN = Math.floor(perStamen * 0.65);
+        for (let i = 0; i < antherN; i++) {
+          const a = rng() * Math.PI * 2;
+          const r = rng() * 0.045 * scale;
+          addTransformed(
+            out, headMatrix, _nMat,
+            tipX + Math.cos(a) * r, len + (rng() - 0.5) * 0.14 * scale, tipZ + Math.sin(a) * r,
+            (rng() - 0.5) * 0.03, (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.03,
+            isPistil ? cStigma : cAnther
+          );
+        }
+      }
+    }
+
+    function generateLily(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const heads = [
+        { pos: [0.55, 0.62, 0.45], rot: [0.65, -0.35, -0.22], scale: 1.08, bud: false, share: 0.28 },
+        { pos: [-0.85, 1.05, -0.15], rot: [0.42, 0.72, 0.35], scale: 0.92, bud: false, share: 0.22 },
+        { pos: [-0.62, -0.58, 0.52], rot: [0.95, 0.55, 0.25], scale: 0.88, bud: false, share: 0.20 },
+        { pos: [0.78, -0.82, -0.10], rot: [1.35, -0.65, -0.45], scale: 0.82, bud: true, share: 0.08 },
+        { pos: [0.95, 1.85, -0.25], rot: [0.22, -0.25, -0.15], scale: 0.72, bud: true, share: 0.07 },
+      ];
+      const stemBase = new THREE.Vector3(0.05, -2.55, -0.15);
+      for (const h of heads) {
+        buildLilyHead(out, setHeadMatrix(h.pos, h.rot, _mHead), h.scale, Math.floor(budget * h.share), h.bud);
+        addConvergingStem(out, stemBase, h.pos, 0.032, 0.022, Math.floor(budget * 0.022));
+      }
+      addLeafRing(out, 5, -1.75, 0.18, 0.08, 0.65, 1.35, 0.18, 0.42, Math.floor(budget * 0.012),
+        [0.08, 0.28, 0.05], [0.28, 0.62, 0.14], [0.52, 0.78, 0.24]);
+      out.fillRemainingWithDust();
+    }
+
+    function buildRosePetal(out, matrix, width, height, cupDepth, curlOut, count, colBase, colMid, colTip, colEdge) {
+      const rng = out.rng;
+      _nMat.getNormalMatrix(matrix);
+      const fiberCount = Math.floor(count * 0.80);
+      const fuzzyCount = count - fiberCount;
+
+      const evalPetal = (u, v, target) => {
+        const env = Math.sin(Math.pow(u, 0.55) * Math.PI * 0.88 + 0.12);
+        const lipCurl = Math.max(0, (u - 0.68) / 0.32);
+        target[0] = v * width * env;
+        target[1] = u * height;
+        target[2] = -cupDepth * (1 - v * v) * Math.sin(u * Math.PI * 0.85) + lipCurl * lipCurl * curlOut;
+      };
+
+      const p0 = [0, 0, 0];
+      const p1 = [0, 0, 0];
+
+      for (let i = 0; i < fiberCount; i++) {
+        const u = Math.pow(rng(), 0.82);
+        const v = rng() * 2 - 1;
+        evalPetal(u, v, p0);
+        evalPetal(Math.min(1, u + 0.045), v, p1);
+        const s = 0.85 + rng() * 0.75;
+
+        if (u < 0.5) lerpColorInto(colBase, colMid, u * 2, _cA);
+        else lerpColorInto(colMid, colTip, (u - 0.5) * 2, _cA);
+        const edge = Math.pow(Math.max(Math.abs(v), u * 0.9), 2.0);
+        lerpColorInto(_cA, colEdge, edge * 0.55, _cA);
+
+        addTransformed(
+          out, matrix, _nMat,
+          p0[0], p0[1], p0[2],
+          (p1[0] - p0[0]) * s, (p1[1] - p0[1]) * s, (p1[2] - p0[2]) * s,
+          _cA, 0.82 + rng() * 0.36
+        );
+      }
+
+      for (let i = 0; i < fuzzyCount; i++) {
+        const onTop = rng() < 0.55;
+        const u = onTop ? 0.86 + rng() * 0.14 : 0.18 + rng() * 0.78;
+        const side = rng() < 0.5 ? -1 : 1;
+        const v = onTop ? (rng() * 2 - 1) * 0.9 : side * (0.9 + rng() * 0.1);
+        evalPetal(u, v, p0);
+        evalPetal(Math.max(0, u - 0.06), v * 0.9, p1);
+
+        let nx = p0[0] - p1[0], ny = p0[1] - p1[1], nz = p0[2] - p1[2];
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+        const hair = 0.03 + rng() * 0.085;
+        lerpColorInto(colEdge, _cWhiteRose, 0.4 + rng() * 0.5, _cA);
+        addTransformed(
+          out, matrix, _nMat,
+          p0[0], p0[1], p0[2],
+          nx * hair + (rng() - 0.5) * 0.025, ny * hair + (rng() - 0.5) * 0.025, nz * hair + (rng() - 0.5) * 0.025,
+          _cA
+        );
+      }
+    }
+
+    function buildRoseHead(out, headMatrix, scale, petalParticles, openness = 1.0) {
+      const rng = out.rng;
+      const petalCount = 24;
+      const perPetal = Math.floor(petalParticles / petalCount);
+
+      for (let i = 0; i < petalCount; i++) {
+        const t = i / (petalCount - 1);
+        const ang = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.12;
+        const radius = lerp(0.05, 0.36 * openness, Math.pow(t, 0.85)) * scale;
+        const tilt = lerp(0.14, 0.92 * openness, Math.pow(t, 0.9));
+
+        _mSub.copy(headMatrix)
+          .multiply(_mRotY.makeRotationY(ang))
+          .multiply(_mTrans.makeTranslation(0, -0.1 * scale * t, radius))
+          .multiply(_mRotX.makeRotationX(tilt));
+
+        buildRosePetal(
+          out, _mSub,
+          lerp(0.18, 0.52, t) * scale,
+          lerp(0.42, 0.68, t) * scale,
+          lerp(0.14, 0.24, t) * scale,
+          lerp(0.02, 0.22 * openness, t) * scale,
+          Math.floor(perPetal * lerp(0.65, 1.35, t)),
+          [0.26, 0.01, 0.06], [0.82, 0.05, 0.20], [0.98, 0.26, 0.42], [1.0, 0.70, 0.80]
+        );
+      }
+    }
+
+    function generateRose(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const heads = [
+        { pos: [0.05, 0.75, 0.35], rot: [0.42, 0.1, 0.05], scale: 1.12, open: 1.05, share: 0.24 },
+        { pos: [-0.92, 0.45, -0.05], rot: [0.55, 0.65, 0.25], scale: 0.95, open: 0.95, share: 0.19 },
+        { pos: [0.95, 0.22, -0.12], rot: [0.62, -0.68, -0.22], scale: 0.92, open: 0.92, share: 0.18 },
+        { pos: [-0.45, -0.45, 0.48], rot: [0.88, 0.32, 0.12], scale: 0.88, open: 0.88, share: 0.16 },
+        { pos: [0.48, -0.58, 0.25], rot: [0.95, -0.35, -0.15], scale: 0.78, open: 0.65, share: 0.10 },
+        { pos: [0.22, 1.48, -0.28], rot: [0.22, -0.2, 0.08], scale: 0.68, open: 0.45, share: 0.06 },
+      ];
+      const stemBase = new THREE.Vector3(0.0, -2.55, -0.1);
+      for (const h of heads) {
+        buildRoseHead(out, setHeadMatrix(h.pos, h.rot, _mHead), h.scale, Math.floor(budget * h.share), h.open);
+        addConvergingStem(out, stemBase, h.pos, 0.03, 0.02, Math.floor(budget * 0.015), [0.08, 0.26, 0.06], [0.22, 0.52, 0.14]);
+      }
+      addLeafRing(out, 6, -1.5, 0.32, 0.14, 0.78, 0.95, 0.28, 0.32, Math.floor(budget * 0.012),
+        [0.08, 0.26, 0.05], [0.24, 0.54, 0.12], [0.46, 0.72, 0.24]);
+      out.fillRemainingWithDust();
+    }
+
+    function buildSpiderLilyHead(out, headMatrix, scale, particles) {
+      const rng = out.rng;
+      const perPetal = Math.floor((particles * 0.56) / 6);
+      const p0 = [0, 0, 0], p1 = [0, 0, 0];
+      const cSLBase = [0.45, 0.02, 0.04], cSLTip = [1.0, 0.08, 0.08], cSLEdge = [1.0, 0.58, 0.48], cSLHair = [1.0, 0.68, 0.62];
+
+      for (let p = 0; p < 6; p++) {
+        _mSub.copy(headMatrix)
+          .multiply(_mRotY.makeRotationY((p / 6) * Math.PI * 2 + (rng() - 0.5) * 0.1))
+          .multiply(_mRotX.makeRotationX(1.05));
+        _nMat.getNormalMatrix(_mSub);
+
+        const evalSL = (u, v, target) => {
+          const w = 0.075 * scale * Math.sin(Math.pow(u, 0.5) * Math.PI);
+          const ruffle = Math.sin(u * 18.0 + p * 2.0) * 0.045 * scale * u;
+          const curl = u * 2.25;
+          target[0] = v * w + ruffle * 0.4;
+          target[1] = Math.sin(curl * 0.45 + 0.2) * (u * 1.45 * scale) * 0.55;
+          target[2] = (1 - Math.cos(curl)) * 0.62 * scale + ruffle;
+        };
+
+        const fiberN = Math.floor(perPetal * 0.76);
+        for (let i = 0; i < fiberN; i++) {
+          const u = Math.pow(rng(), 0.85);
+          const v = rng() * 2 - 1;
+          evalSL(u, v, p0);
+          evalSL(Math.min(1, u + 0.04), v, p1);
+          const s = 0.9 + rng() * 0.7;
+          lerpColorInto(cSLBase, cSLTip, u, _cA);
+          lerpColorInto(_cA, cSLEdge, Math.pow(Math.abs(v), 1.6) * 0.6, _cA);
+          addTransformed(out, _mSub, _nMat, p0[0], p0[1], p0[2], (p1[0] - p0[0]) * s, (p1[1] - p0[1]) * s, (p1[2] - p0[2]) * s, _cA);
+        }
+
+        for (let i = 0; i < perPetal - fiberN; i++) {
+          const u = 0.1 + rng() * 0.88;
+          const side = rng() < 0.5 ? -1 : 1;
+          evalSL(u, side, p0);
+          addTransformed(out, _mSub, _nMat, p0[0], p0[1], p0[2], side * (0.03 + rng() * 0.09), (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.05, cSLHair);
+        }
+      }
+
+      // 6 ultra-long arching stamens
+      _nMat.getNormalMatrix(headMatrix);
+      const perStamen = Math.floor((particles * 0.44) / 6);
+      const cSt0 = [0.65, 0.04, 0.05], cSt1 = [1.0, 0.18, 0.12], cTip0 = [1.0, 0.35, 0.08], cTip1 = [1.0, 0.85, 0.25];
+      for (let s = 0; s < 6; s++) {
+        const ang = (s / 6) * Math.PI * 2 + 0.35;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const reach = (1.55 + rng() * 0.28) * scale;
+        const archH = (1.35 + rng() * 0.25) * scale;
+
+        for (let i = 0; i < perStamen; i++) {
+          const t = rng();
+          const r = reach * Math.pow(t, 0.85);
+          const y = Math.sin(t * Math.PI * 0.72) * archH + t * 0.35 * scale;
+          const t2 = Math.min(1, t + 0.04);
+          const r2 = reach * Math.pow(t2, 0.85);
+          const y2 = Math.sin(t2 * Math.PI * 0.72) * archH + t2 * 0.35 * scale;
+
+          if (t > 0.88) lerpColorInto(cTip0, cTip1, (t - 0.88) / 0.12, _cA);
+          else lerpColorInto(cSt0, cSt1, t, _cA);
+
+          addTransformed(
+            out, headMatrix, _nMat,
+            ca * r + (rng() - 0.5) * 0.015, y + (rng() - 0.5) * 0.015, sa * r + (rng() - 0.5) * 0.015,
+            ca * (r2 - r) * 1.2, (y2 - y) * 1.2, sa * (r2 - r) * 1.2, _cA
+          );
+        }
+      }
+    }
+
+    function generateSpiderLily(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const heads = [
+        { pos: [0.0, 0.65, 0.2], rot: [0.35, 0.15, 0.0], scale: 1.05, share: 0.26 },
+        { pos: [-0.95, 0.35, -0.15], rot: [0.48, 0.75, 0.22], scale: 0.92, share: 0.22 },
+        { pos: [0.92, 0.28, -0.12], rot: [0.48, -0.72, -0.22], scale: 0.92, share: 0.22 },
+        { pos: [0.15, -0.45, 0.55], rot: [0.78, -0.2, 0.1], scale: 0.86, share: 0.20 },
+      ];
+      const stemBase = new THREE.Vector3(0, -2.55, 0);
+      for (const h of heads) {
+        buildSpiderLilyHead(out, setHeadMatrix(h.pos, h.rot, _mHead), h.scale, Math.floor(budget * h.share));
+        addConvergingStem(out, stemBase, h.pos, 0.025, 0.018, Math.floor(budget * 0.025), [0.12, 0.32, 0.08], [0.32, 0.62, 0.16]);
+      }
+      out.fillRemainingWithDust();
+    }
+
+    function buildSunflowerHead(out, headMatrix, scale, particles) {
+      const rng = out.rng;
+      _nMat.getNormalMatrix(headMatrix);
+      const diskRadius = 0.52 * scale;
+      const diskParticles = Math.floor(particles * 0.36);
+      const petalParticles = particles - diskParticles;
+      const cD0 = [0.16, 0.07, 0.02], cD1 = [0.36, 0.16, 0.03], cD2 = [0.76, 0.42, 0.05];
+
+      for (let i = 0; i < diskParticles; i++) {
+        const t = i / diskParticles;
+        const r = diskRadius * Math.sqrt(t);
+        const ang = i * GOLDEN_ANGLE;
+        if (t < 0.65) lerpColorInto(cD0, cD1, t / 0.65, _cA);
+        else lerpColorInto(cD1, cD2, (t - 0.65) / 0.35, _cA);
+
+        addTransformed(
+          out, headMatrix, _nMat,
+          Math.cos(ang) * r, (1 - t) * 0.14 * scale, Math.sin(ang) * r,
+          (rng() - 0.5) * 0.025, 0.035 * scale, (rng() - 0.5) * 0.025,
+          _cA, 0.75 + rng() * 0.5
+        );
+      }
+
+      const petalsPerLayer = 22;
+      const perPetal = Math.floor(petalParticles / (petalsPerLayer * 2));
+      for (let layer = 0; layer < 2; layer++) {
+        for (let p = 0; p < petalsPerLayer; p++) {
+          const ang = (p / petalsPerLayer) * Math.PI * 2 + layer * (Math.PI / petalsPerLayer);
+          _mSub.copy(headMatrix)
+            .multiply(_mRotY.makeRotationY(ang))
+            .multiply(_mTrans.makeTranslation(0, -0.02 * scale, diskRadius * 0.92))
+            .multiply(_mRotX.makeRotationX(layer === 0 ? 1.38 : 1.54));
+
+          buildLilyPetal(
+            out, _mSub,
+            (layer === 0 ? 0.88 : 0.96) * scale, 0.16 * scale, 0.35 + layer * 0.15,
+            perPetal,
+            [0.52, 0.22, 0.02], [0.98, 0.68, 0.04], [1.0, 0.86, 0.14], [1.0, 0.96, 0.55], false
+          );
+        }
+      }
+    }
+
+    function generateSunflower(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const heads = [
+        { pos: [0.35, 0.72, 0.35], rot: [1.05, -0.25, -0.15], scale: 1.05, share: 0.34 },
+        { pos: [-0.88, 0.35, 0.12], rot: [1.15, 0.55, 0.22], scale: 0.90, share: 0.28 },
+        { pos: [0.15, -0.42, 0.52], rot: [1.22, -0.1, 0.12], scale: 0.84, share: 0.24 },
+      ];
+      const stemBase = new THREE.Vector3(0, -2.6, -0.15);
+      for (const h of heads) {
+        buildSunflowerHead(out, setHeadMatrix(h.pos, h.rot, _mHead), h.scale, Math.floor(budget * h.share));
+        addConvergingStem(out, stemBase, h.pos, 0.045, 0.032, Math.floor(budget * 0.028), [0.10, 0.28, 0.05], [0.24, 0.52, 0.12]);
+      }
+      addLeafRing(out, 5, -1.4, 0.22, 0.15, 0.85, 1.15, 0.42, 0.35, Math.floor(budget * 0.014),
+        [0.08, 0.26, 0.04], [0.25, 0.52, 0.10], [0.48, 0.68, 0.20]);
+      out.fillRemainingWithDust();
+    }
+
+    function buildTulipHead(out, headMatrix, scale, particles) {
+      const perPetal = Math.floor(particles / 6);
+      for (let p = 0; p < 6; p++) {
+        const isInner = p % 2 === 1;
+        _mSub.copy(headMatrix)
+          .multiply(_mRotY.makeRotationY((p / 6) * Math.PI * 2))
+          .multiply(_mTrans.makeTranslation(0, 0, (isInner ? 0.14 : 0.19) * scale))
+          .multiply(_mRotX.makeRotationX(isInner ? 0.12 : 0.22));
+
+        buildRosePetal(
+          out, _mSub, 0.36 * scale, 1.12 * scale, 0.26 * scale, -0.14 * scale, perPetal,
+          [0.36, 0.04, 0.12], [0.92, 0.18, 0.32], [1.0, 0.55, 0.45], [1.0, 0.85, 0.72]
+        );
+      }
+    }
+
+    function generateTulip(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const heads = [
+        { pos: [0.0, 1.05, 0.15], rot: [0.22, 0.1, 0.05], scale: 1.05, share: 0.22 },
+        { pos: [-0.72, 0.68, 0.25], rot: [0.35, 0.4, 0.25], scale: 0.96, share: 0.18 },
+        { pos: [0.75, 0.62, 0.10], rot: [0.32, -0.45, -0.22], scale: 0.94, share: 0.18 },
+        { pos: [-0.42, 0.12, -0.25], rot: [0.28, 0.2, 0.15], scale: 0.88, share: 0.14 },
+        { pos: [0.46, 0.05, 0.38], rot: [0.45, -0.3, -0.15], scale: 0.90, share: 0.14 },
+      ];
+      const stemBase = new THREE.Vector3(0, -2.55, 0);
+      for (const h of heads) {
+        buildTulipHead(out, setHeadMatrix(h.pos, h.rot, _mHead), h.scale, Math.floor(budget * h.share));
+        addConvergingStem(out, stemBase, h.pos, 0.03, 0.024, Math.floor(budget * 0.016), [0.10, 0.34, 0.10], [0.28, 0.62, 0.18]);
+      }
+      addLeafRing(out, 6, -2.0, 0.25, 0.10, 0.32, 1.85, 0.26, 0.38, Math.floor(budget * 0.014),
+        [0.08, 0.32, 0.10], [0.26, 0.60, 0.22], [0.46, 0.78, 0.38]);
+      out.fillRemainingWithDust();
+    }
+
+    function buildLavenderSpike(out, p0, p1, p2, particles) {
+      const rng = out.rng;
+      const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+      const stemParticles = Math.floor(particles * 0.24);
+      const floretParticles = particles - stemParticles;
+      const cLav0 = [0.24, 0.08, 0.48], cLav1 = [0.76, 0.56, 1.0];
+
+      buildStem(out, p0, p1, p2, 0.022, 0.012, stemParticles, [0.14, 0.30, 0.16], [0.28, 0.45, 0.26]);
+
+      const whorls = 16;
+      const perFloret = Math.floor(floretParticles / (whorls * 6));
+      for (let w = 0; w < whorls; w++) {
+        curve.getPoint(0.54 + (w / (whorls - 1)) * 0.46, _vPt);
+        const taper = Math.sin((w / (whorls - 1)) * Math.PI * 0.85 + 0.15);
+
+        for (let f = 0; f < 6; f++) {
+          const ang = (f / 6) * Math.PI * 2 + w * 0.55;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const fx = _vPt.x + ca * 0.065 * taper;
+          const fz = _vPt.z + sa * 0.065 * taper;
+
+          for (let i = 0; i < perFloret; i++) {
+            const u = rng();
+            const spread = 0.032 * taper;
+            lerpColorInto(cLav0, cLav1, u * 0.85 + rng() * 0.15, _cA);
+            out.add(
+              fx + ca * u * 0.075 * taper + (rng() - 0.5) * spread,
+              _vPt.y + u * 0.065 + (rng() - 0.5) * 0.025,
+              fz + sa * u * 0.075 * taper + (rng() - 0.5) * spread,
+              ca * 0.035, 0.04, sa * 0.035,
+              _cA[0], _cA[1], _cA[2]
+            );
+          }
+        }
+      }
+    }
+
+    function generateLavender(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const spikes = 9;
+      const perSpike = Math.floor((budget * 0.88) / spikes);
+      const rng = out.rng;
+      const base = new THREE.Vector3(0, -2.55, 0);
+
+      for (let s = 0; s < spikes; s++) {
+        const ang = (s / spikes) * Math.PI * 2 + 0.2;
+        const spread = s === 0 ? 0.15 : 0.65 + (s % 2) * 0.35;
+        const topY = 1.65 + (rng() - 0.5) * 0.65 - spread * 0.25;
+        _vHead.set(Math.cos(ang) * spread, topY, Math.sin(ang) * spread);
+        _vMid.copy(base).lerp(_vHead, 0.48);
+        _vMid.x *= 0.45;
+        _vMid.z *= 0.45;
+        buildLavenderSpike(out, base, _vMid, _vHead, perSpike);
+      }
+
+      addLeafRing(out, 8, -2.15, 0.0, 0.08, 0.42, 1.15, 0.09, 0.25, Math.floor(budget * 0.015),
+        [0.16, 0.30, 0.22], [0.42, 0.58, 0.48], [0.64, 0.78, 0.68]);
+      out.fillRemainingWithDust();
+    }
+
+    function buildHydrangeaCluster(out, centerPos, radius, particles, hueShift = 0) {
+      const rng = out.rng;
+      const floretCount = 78;
+      const perPetal = Math.floor(particles / (floretCount * 4));
+      const cBase = [0.12, 0.26, 0.78], cMid = [0.32, 0.48, 1.0], cPurp = [0.58, 0.28, 0.94], cIce = [0.85, 0.92, 1.0];
+
+      for (let f = 0; f < floretCount; f++) {
+        const t = (f + 0.5) / floretCount;
+        const phi = Math.acos(1 - 1.55 * t);
+        const theta = f * GOLDEN_ANGLE;
+        const r = radius * (0.90 + rng() * 0.16);
+        const sinPhi = Math.sin(phi);
+
+        const fx = centerPos[0] + r * sinPhi * Math.cos(theta);
+        const fy = centerPos[1] + r * Math.cos(phi);
+        const fz = centerPos[2] + r * sinPhi * Math.sin(theta);
+
+        _vNorm.set(fx - centerPos[0], fy - centerPos[1], fz - centerPos[2]).normalize();
+        _quat.setFromUnitVectors(_vUp, _vNorm);
+        _mSub.compose(_v.set(fx, fy, fz), _quat, _vAOne).multiply(_mRotY.makeRotationY(rng() * Math.PI));
+        _nMat.getNormalMatrix(_mSub);
+
+        const grad = clamp(t + hueShift + (rng() - 0.5) * 0.2, 0, 1);
+        if (grad < 0.5) lerpColorInto(cBase, cMid, grad * 2, _cB);
+        else lerpColorInto(cMid, cPurp, (grad - 0.5) * 2, _cB);
+
+        for (let p = 0; p < 4; p++) {
+          const pAng = (p / 4) * Math.PI * 2;
+          const ca = Math.cos(pAng), sa = Math.sin(pAng);
+          for (let i = 0; i < perPetal; i++) {
+            const u = Math.pow(rng(), 0.75);
+            const v = (rng() * 2 - 1) * Math.sin(u * Math.PI) * 0.11;
+            const d = u * 0.17;
+            lerpColorInto(_cB, cIce, Math.pow(u, 1.8) * 0.55, _cA);
+            addTransformed(out, _mSub, _nMat, ca * d - sa * v, Math.sin(u * Math.PI) * 0.035, sa * d + ca * v, ca * 0.045, 0.01, sa * 0.045, _cA);
+          }
+        }
+      }
+    }
+
+    function generateHydrangea(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const clusters = [
+        { pos: [0.0, 0.78, 0.22], rad: 0.85, share: 0.34, shift: 0.0 },
+        { pos: [-0.88, 0.12, -0.08], rad: 0.72, share: 0.26, shift: 0.25 },
+        { pos: [0.86, 0.08, -0.10], rad: 0.72, share: 0.26, shift: -0.15 },
+      ];
+      const stemBase = new THREE.Vector3(0, -2.55, -0.1);
+      for (const c of clusters) {
+        buildHydrangeaCluster(out, c.pos, c.rad, Math.floor(budget * c.share), c.shift);
+        addConvergingStem(out, stemBase, c.pos, 0.038, 0.025, Math.floor(budget * 0.022), [0.10, 0.28, 0.06], [0.24, 0.54, 0.16]);
+      }
+      addLeafRing(out, 6, -1.05, 0.25, 0.25, 0.92, 1.05, 0.44, 0.28, Math.floor(budget * 0.012),
+        [0.08, 0.28, 0.05], [0.24, 0.54, 0.12], [0.45, 0.72, 0.24]);
+      out.fillRemainingWithDust();
+    }
+
+    function generateMixedBouquet(out) {
+      const budget = Math.floor(out.max * 0.93);
+      const stemBase = new THREE.Vector3(0, -2.6, -0.1);
+      const stemCount = Math.floor(budget * 0.014);
+
+      const lilyPos = [0.68, 0.65, 0.35];
+      buildLilyHead(out, setHeadMatrix(lilyPos, [0.65, -0.35, -0.18], _mHead), 0.96, Math.floor(budget * 0.20), false);
+      addConvergingStem(out, stemBase, lilyPos, 0.03, 0.02, stemCount);
+
+      const sunPos = [-0.72, 0.88, 0.05];
+      buildSunflowerHead(out, setHeadMatrix(sunPos, [1.08, 0.42, 0.15], _mHead), 0.86, Math.floor(budget * 0.20));
+      addConvergingStem(out, stemBase, sunPos, 0.03, 0.02, stemCount);
+
+      const rose1Pos = [-0.15, 0.05, 0.62];
+      buildRoseHead(out, setHeadMatrix(rose1Pos, [0.75, 0.15, 0.05], _mHead), 0.95, Math.floor(budget * 0.15), 1.0);
+      addConvergingStem(out, stemBase, rose1Pos, 0.03, 0.02, stemCount);
+
+      const rose2Pos = [0.75, -0.45, 0.38];
+      buildRoseHead(out, setHeadMatrix(rose2Pos, [0.92, -0.45, -0.15], _mHead), 0.82, Math.floor(budget * 0.11), 0.85);
+      addConvergingStem(out, stemBase, rose2Pos, 0.03, 0.02, stemCount);
+
+      const tulip1Pos = [0.02, 1.38, -0.15];
+      buildTulipHead(out, setHeadMatrix(tulip1Pos, [0.25, 0.1, 0.0], _mHead), 0.90, Math.floor(budget * 0.10));
+      addConvergingStem(out, stemBase, tulip1Pos, 0.03, 0.02, stemCount);
+
+      const tulip2Pos = [-0.88, -0.18, 0.42];
+      buildTulipHead(out, setHeadMatrix(tulip2Pos, [0.55, 0.5, 0.25], _mHead), 0.84, Math.floor(budget * 0.09));
+      addConvergingStem(out, stemBase, tulip2Pos, 0.03, 0.02, stemCount);
+
+      buildLavenderSpike(out, stemBase, new THREE.Vector3(-0.22, -0.4, -0.25), new THREE.Vector3(-0.42, 1.58, -0.35), Math.floor(budget * 0.035));
+      buildLavenderSpike(out, stemBase, new THREE.Vector3(0.28, -0.3, -0.25), new THREE.Vector3(0.52, 1.55, -0.35), Math.floor(budget * 0.035));
+
+      addLeafRing(out, 5, -1.55, 0.22, 0.15, 0.72, 1.2, 0.24, 0.38, Math.floor(budget * 0.012),
+        [0.08, 0.28, 0.05], [0.26, 0.58, 0.14], [0.48, 0.74, 0.24]);
+      out.fillRemainingWithDust();
+    }
+
+    const FLOWERS = [
+      { id: 'lily', name: 'Lily', label: 'LILY · POINT LINES', generator: generateLily, seed: 101 },
+      { id: 'rose', name: 'Rose', label: 'ROSE · POINT LINES', generator: generateRose, seed: 202 },
+      { id: 'spider-lily', name: 'Spider Lily', label: 'SPIDER LILY · POINT LINES', generator: generateSpiderLily, seed: 303 },
+      { id: 'sunflower', name: 'Sunflower', label: 'SUNFLOWER · POINT LINES', generator: generateSunflower, seed: 404 },
+      { id: 'tulip', name: 'Tulip', label: 'TULIP · POINT LINES', generator: generateTulip, seed: 505 },
+      { id: 'lavender', name: 'Lavender', label: 'LAVENDER · POINT LINES', generator: generateLavender, seed: 606 },
+      { id: 'hydrangea', name: 'Hydrangea', label: 'HYDRANGEA · POINT LINES', generator: generateHydrangea, seed: 707 },
+      { id: 'mixed', name: 'Mixed Bouquet', label: 'MIXED BOUQUET · POINT LINES', generator: generateMixedBouquet, seed: 808 },
+    ];
+
+    // =========================================================================
+    // 5. THREE.JS SCENE, CAMERA, RENDERER & ORBITCONTROLS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    function getIdealCameraDistance(w, h) {
+      const aspect = w / Math.max(1, h);
+      if (aspect < 1.0) return clamp(5.8 / Math.pow(aspect, 0.56), 6.4, 9.8);
+      if (aspect < 1.35) return 6.3;
+      return 5.85;
+    }
+    camera.position.set(0, 0.15, getIdealCameraDistance(window.innerWidth, window.innerHeight));
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isLowEnd,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+    renderer.setPixelRatio(currentPixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x020203, 1);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.enablePan = false;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 13.0;
+    controls.autoRotate = !prefersReducedMotion;
+    controls.autoRotateSpeed = 0.45;
+    controls.target.set(0, -0.05, 0);
+
+    // =========================================================================
+    // 6. SHADERS & REUSABLE BUFFERGEOMETRY
+    // =========================================================================
+    const geometry = new THREE.BufferGeometry();
+    const posStartArr = new Float32Array(VERTEX_COUNT * 3);
+    const posTargetArr = new Float32Array(VERTEX_COUNT * 3);
+    const dirStartArr = new Float32Array(VERTEX_COUNT * 3);
+    const dirTargetArr = new Float32Array(VERTEX_COUNT * 3);
+    const colStartArr = new Float32Array(VERTEX_COUNT * 3);
+    const colTargetArr = new Float32Array(VERTEX_COUNT * 3);
+    const metaArr = new Float32Array(VERTEX_COUNT * 3); // x: end (0|1), y: delay, z: seed
+
+    const initCollector = new ParticleCollector(PARTICLE_COUNT, 777);
+    initCollector.fillRemainingWithDust();
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const i3 = i * 3;
+      const v0 = i * 6;
+      const v1 = v0 + 3;
+      const delay = initCollector.rng() * 0.42;
+      const pSeed = initCollector.rng();
+
+      for (let k = 0; k < 3; k++) {
+        posStartArr[v0 + k] = posStartArr[v1 + k] = initCollector.pos[i3 + k];
+        posTargetArr[v0 + k] = posTargetArr[v1 + k] = initCollector.pos[i3 + k];
+        dirStartArr[v0 + k] = dirStartArr[v1 + k] = initCollector.dir[i3 + k];
+        dirTargetArr[v0 + k] = dirTargetArr[v1 + k] = initCollector.dir[i3 + k];
+        colStartArr[v0 + k] = colStartArr[v1 + k] = initCollector.col[i3 + k];
+        colTargetArr[v0 + k] = colTargetArr[v1 + k] = initCollector.col[i3 + k];
+      }
+
+      metaArr[v0] = 0.0; metaArr[v0 + 1] = delay; metaArr[v0 + 2] = pSeed;
+      metaArr[v1] = 1.0; metaArr[v1 + 1] = delay; metaArr[v1 + 2] = pSeed;
+    }
+
+    const posStartAttr = new THREE.BufferAttribute(posStartArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const posTargetAttr = new THREE.BufferAttribute(posTargetArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const dirStartAttr = new THREE.BufferAttribute(dirStartArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const dirTargetAttr = new THREE.BufferAttribute(dirTargetArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const colStartAttr = new THREE.BufferAttribute(colStartArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const colTargetAttr = new THREE.BufferAttribute(colTargetArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const metaAttr = new THREE.BufferAttribute(metaArr, 3);
+
+    geometry.setAttribute('position', posStartAttr);
+    geometry.setAttribute('aPosTarget', posTargetAttr);
+    geometry.setAttribute('aDirStart', dirStartAttr);
+    geometry.setAttribute('aDirTarget', dirTargetAttr);
+    geometry.setAttribute('aColStart', colStartAttr);
+    geometry.setAttribute('aColTarget', colTargetAttr);
+    geometry.setAttribute('aMeta', metaAttr);
+
+    const uniforms = {
+      uTime: { value: 0 },
+      uProgress: { value: 1.0 },
+      uStreak: { value: 0.0 },
+      uReducedMotion: { value: prefersReducedMotion ? 1.0 : 0.0 },
+      uMouse3D: { value: new THREE.Vector3(999, 999, 999) },
+      uMouseActive: { value: 0.0 },
+    };
+
+    const vertexShader = /* glsl */ `
+      attribute vec3 aPosTarget;
+      attribute vec3 aDirStart;
+      attribute vec3 aDirTarget;
+      attribute vec3 aColStart;
+      attribute vec3 aColTarget;
+      attribute vec3 aMeta;
+
+      uniform float uTime;
+      uniform float uProgress;
+      uniform float uStreak;
+      uniform float uReducedMotion;
+      uniform vec3 uMouse3D;
+      uniform float uMouseActive;
+
+      varying vec3 vColor;
+      varying float vAlpha;
+
+      float easeInOutCubic(float t) {
+        if (t < 0.5) return 4.0 * t * t * t;
+        float u = -2.0 * t + 2.0;
+        return 1.0 - 0.5 * u * u * u;
+      }
+
+      vec3 evalMorphPos(float prog, float delay, float seed) {
+        float localT = clamp((prog - delay) / max(0.001, 1.0 - delay), 0.0, 1.0);
+        float e = easeInOutCubic(localT);
+        vec3 base = mix(position, aPosTarget, e);
+
+        float arch = sin(localT * 3.14159265);
+        float angle = seed * 6.2831853 + localT * 3.5;
+        vec3 swirl = vec3(
+          cos(angle) * 0.48,
+          sin(angle * 1.3 + seed * 4.0) * 0.32,
+          sin(angle) * 0.48
+        ) * arch * (1.0 - uReducedMotion);
+
+        return base + swirl;
+      }
+
+      void main() {
+        float isEnd = aMeta.x;
+        float delay = aMeta.y;
+        float seed = aMeta.z;
+
+        float localT = clamp((uProgress - delay) / max(0.001, 1.0 - delay), 0.0, 1.0);
+        float e = easeInOutCubic(localT);
+
+        float lagProg = max(0.0, uProgress - uStreak * (1.0 - isEnd) * (1.0 - uReducedMotion));
+        vec3 pCurr = evalMorphPos(uProgress, delay, seed);
+        vec3 pLag = evalMorphPos(lagProg, delay, seed);
+
+        vec3 pos = mix(pLag, pCurr, isEnd);
+        pos += mix(aDirStart, aDirTarget, e) * isEnd;
+
+        if (uReducedMotion < 0.5) {
+          float heightFactor = smoothstep(-2.8, 2.5, pos.y);
+          pos.x += sin(uTime * 0.85 + pos.y * 0.55 + seed * 6.2831) * 0.038 * heightFactor;
+          pos.z += cos(uTime * 0.72 + pos.x * 0.45 + seed * 6.2831) * 0.028 * heightFactor;
+        }
+
+        if (uMouseActive > 0.01 && uReducedMotion < 0.5) {
+          vec3 toP = pos - uMouse3D;
+          float dist = length(toP);
+          if (dist < 1.15 && dist > 0.001) {
+            float f = 1.0 - dist / 1.15;
+            pos += normalize(toP) * (f * f * 0.34 * uMouseActive);
+          }
+        }
+
+        vColor = mix(aColStart, aColTarget, e) * (1.0 + uStreak * 1.4 * (1.0 - uReducedMotion));
+        vAlpha = mix(0.42, 0.72, isEnd);
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const fragmentShader = /* glsl */ `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        gl_FragColor = vec4(vColor, vAlpha);
+      }
+    `;
+
+    const material = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const flowerLines = new THREE.LineSegments(geometry, material);
+    flowerLines.frustumCulled = false;
+    scene.add(flowerLines);
+
+    // =========================================================================
+    // 7. TRANSITION ENGINE & BUFFER CACHE
+    // =========================================================================
+    let isTransitioning = false;
+    let transitionElapsed = 0;
+    let currentFlowerIndex = -1;
+    const flowerBufferCache = new Map();
+
+    function getFlowerBuffers(flower) {
+      const hit = flowerBufferCache.get(flower.id);
+      if (hit) return hit;
+
+      const collector = new ParticleCollector(PARTICLE_COUNT, flower.seed);
+      flower.generator(collector);
+
+      const pos = new Float32Array(VERTEX_COUNT * 3);
+      const dir = new Float32Array(VERTEX_COUNT * 3);
+      const col = new Float32Array(VERTEX_COUNT * 3);
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const i3 = i * 3;
+        const v0 = i * 6;
+        const v1 = v0 + 3;
+
+        pos[v0] = pos[v1] = collector.pos[i3];
+        pos[v0 + 1] = pos[v1 + 1] = collector.pos[i3 + 1];
+        pos[v0 + 2] = pos[v1 + 2] = collector.pos[i3 + 2];
+
+        dir[v0] = dir[v1] = collector.dir[i3];
+        dir[v0 + 1] = dir[v1 + 1] = collector.dir[i3 + 1];
+        dir[v0 + 2] = dir[v1 + 2] = collector.dir[i3 + 2];
+
+        col[v0] = col[v1] = collector.col[i3];
+        col[v0 + 1] = col[v1 + 1] = collector.col[i3 + 1];
+        col[v0 + 2] = col[v1 + 2] = collector.col[i3 + 2];
+      }
+
+      const cached = { pos, dir, col };
+      flowerBufferCache.set(flower.id, cached);
+      return cached;
+    }
+
+    function easeInOutCubicJS(t) {
+      if (t < 0.5) return 4 * t * t * t;
+      const u = -2 * t + 2;
+      return 1 - 0.5 * u * u * u;
+    }
+
+    function snapshotCurrentStateIntoStart() {
+      if (!isTransitioning || uniforms.uProgress.value >= 0.999) {
+        posStartArr.set(posTargetArr);
+        dirStartArr.set(dirTargetArr);
+        colStartArr.set(colTargetArr);
+      } else {
+        const prog = uniforms.uProgress.value;
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const v0 = i * 6;
+          const v1 = v0 + 3;
+          const delay = metaArr[v0 + 1];
+          const seed = metaArr[v0 + 2];
+
+          const localT = clamp((prog - delay) / Math.max(0.001, 1.0 - delay), 0, 1);
+          const e = easeInOutCubicJS(localT);
+
+          const arch = Math.sin(localT * Math.PI);
+          const angle = seed * 6.2831853 + localT * 3.5;
+          const sx = prefersReducedMotion ? 0 : Math.cos(angle) * 0.48 * arch;
+          const sy = prefersReducedMotion ? 0 : Math.sin(angle * 1.3 + seed * 4.0) * 0.32 * arch;
+          const sz = prefersReducedMotion ? 0 : Math.sin(angle) * 0.48 * arch;
+
+          posStartArr[v0] = posStartArr[v1] = lerp(posStartArr[v0], posTargetArr[v0], e) + sx;
+          posStartArr[v0 + 1] = posStartArr[v1 + 1] = lerp(posStartArr[v0 + 1], posTargetArr[v0 + 1], e) + sy;
+          posStartArr[v0 + 2] = posStartArr[v1 + 2] = lerp(posStartArr[v0 + 2], posTargetArr[v0 + 2], e) + sz;
+
+          dirStartArr[v0] = dirStartArr[v1] = lerp(dirStartArr[v0], dirTargetArr[v0], e);
+          dirStartArr[v0 + 1] = dirStartArr[v1 + 1] = lerp(dirStartArr[v0 + 1], dirTargetArr[v0 + 1], e);
+          dirStartArr[v0 + 2] = dirStartArr[v1 + 2] = lerp(dirStartArr[v0 + 2], dirTargetArr[v0 + 2], e);
+
+          colStartArr[v0] = colStartArr[v1] = lerp(colStartArr[v0], colTargetArr[v0], e);
+          colStartArr[v0 + 1] = colStartArr[v1 + 1] = lerp(colStartArr[v0 + 1], colTargetArr[v0 + 1], e);
+          colStartArr[v0 + 2] = colStartArr[v1 + 2] = lerp(colStartArr[v0 + 2], colTargetArr[v0 + 2], e);
+        }
+      }
+      posStartAttr.needsUpdate = true;
+      dirStartAttr.needsUpdate = true;
+      colStartAttr.needsUpdate = true;
+    }
+
+    function selectFlower(index) {
+      if (index < 0 || index >= FLOWERS.length) return;
+      currentFlowerIndex = index;
+      const flower = FLOWERS[index];
+
+      document.getElementById('header-label').textContent = flower.label;
+      document.getElementById('intro-hint').classList.add('hidden');
+
+      const btns = document.querySelectorAll('.flower-btn');
+      btns.forEach((btn, idx) => {
+        const isActive = idx === index;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-current', isActive ? 'true' : 'false');
+        if (isActive && btn.scrollIntoView) {
+          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+
+      snapshotCurrentStateIntoStart();
+
+      const cached = getFlowerBuffers(flower);
+      posTargetArr.set(cached.pos);
+      dirTargetArr.set(cached.dir);
+      colTargetArr.set(cached.col);
+      posTargetAttr.needsUpdate = true;
+      dirTargetAttr.needsUpdate = true;
+      colTargetAttr.needsUpdate = true;
+
+      uniforms.uProgress.value = 0.0;
+      transitionElapsed = 0;
+      isTransitioning = true;
+    }
+
+    // Idle pre-warming for instant first clicks
+    let prewarmIdx = 0;
+    function prewarmNextFlower() {
+      if (prewarmIdx >= Math.min(3, FLOWERS.length)) return;
+      const f = FLOWERS[prewarmIdx++];
+      if (!flowerBufferCache.has(f.id)) getFlowerBuffers(f);
+      scheduleIdle(prewarmNextFlower);
+    }
+    const scheduleIdle = window.requestIdleCallback
+      ? (fn) => window.requestIdleCallback(fn, { timeout: 1200 })
+      : (fn) => setTimeout(fn, 450);
+    scheduleIdle(prewarmNextFlower);
+
+    // =========================================================================
+    // 8. UI, ACCESSIBILITY & EVENT BINDINGS
+    // =========================================================================
+    const welcomeOverlay = document.getElementById('welcome-overlay');
+    const welcomeBtn = document.getElementById('welcome-btn');
+    let hasEntered = false;
+
+    function enterGallery() {
+      if (hasEntered) return;
+      hasEntered = true;
+      welcomeOverlay.classList.add('leaving');
+      document.body.classList.remove('intro-active');
+      setTimeout(() => { welcomeOverlay.style.display = 'none'; }, 920);
+    }
+
+    welcomeBtn.addEventListener('click', enterGallery);
+    welcomeOverlay.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        enterGallery();
+      }
+    });
+
+    const controlsBar = document.getElementById('controls-bar');
+    FLOWERS.forEach((f, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'flower-btn';
+      btn.textContent = f.name;
+      btn.setAttribute('aria-current', 'false');
+      btn.addEventListener('click', () => selectFlower(idx));
+      controlsBar.appendChild(btn);
+    });
+
+    const btnAutoRotate = document.getElementById('btn-autorotate');
+    if (prefersReducedMotion) {
+      btnAutoRotate.classList.remove('active');
+      btnAutoRotate.setAttribute('aria-pressed', 'false');
+    }
+    btnAutoRotate.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      btnAutoRotate.classList.toggle('active', controls.autoRotate);
+      btnAutoRotate.setAttribute('aria-pressed', String(controls.autoRotate));
+    });
+
+    document.getElementById('btn-screenshot').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const link = document.createElement('a');
+      const name = currentFlowerIndex >= 0 ? FLOWERS[currentFlowerIndex].id : 'dust';
+      link.download = `botanical-point-lines-${name}.png`;
+      link.href = renderer.domElement.toDataURL('image/png');
+      link.click();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!hasEntered) return;
+      if (e.key >= '1' && e.key <= '8') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx < FLOWERS.length) selectFlower(idx);
+      } else if (e.key === 'ArrowRight') {
+        selectFlower(currentFlowerIndex < 0 ? 0 : (currentFlowerIndex + 1) % FLOWERS.length);
+      } else if (e.key === 'ArrowLeft') {
+        selectFlower(currentFlowerIndex <= 0 ? FLOWERS.length - 1 : currentFlowerIndex - 1);
+      }
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2(99, 99);
+    const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const hitPoint = new THREE.Vector3();
+    let mouseTargetActive = 0;
+    let pointerMoved = false;
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      mouseTargetActive = 1;
+      pointerMoved = true;
+    }, { passive: true });
+
+    window.addEventListener('pointerleave', () => { mouseTargetActive = 0; }, { passive: true });
+
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+
+      const idealDist = getIdealCameraDistance(w, h);
+      _v.copy(camera.position).sub(controls.target);
+      if (_v.lengthSq() > 0.001) {
+        _v.normalize().multiplyScalar(idealDist);
+        camera.position.copy(controls.target).add(_v);
+      }
+
+      currentPixelRatio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+      renderer.setPixelRatio(currentPixelRatio);
+      renderer.setSize(w, h);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(handleResize, 80);
+    }, { passive: true });
+    window.addEventListener('orientationchange', () => setTimeout(handleResize, 120), { passive: true });
+
+    let isTabVisible = !document.hidden;
+    const clock = new THREE.Clock();
+    document.addEventListener('visibilitychange', () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) clock.getDelta();
+    });
+
+    // =========================================================================
+    // 9. RENDER LOOP & ADAPTIVE FPS GUARD
+    // =========================================================================
+    let fpsFrames = 0;
+    let fpsAccum = 0;
+    let lowFpsStrikes = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!isTabVisible) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      uniforms.uTime.value += dt;
+
+      fpsFrames++;
+      fpsAccum += dt;
+      if (fpsAccum >= 1.5) {
+        const avgFps = fpsFrames / fpsAccum;
+        if (avgFps < 42 && currentPixelRatio > 1.0) {
+          lowFpsStrikes++;
+          if (lowFpsStrikes >= 2) {
+            currentPixelRatio = Math.max(1.0, currentPixelRatio * 0.8);
+            maxPixelRatio = currentPixelRatio;
+            renderer.setPixelRatio(currentPixelRatio);
+            lowFpsStrikes = 0;
+          }
+        } else {
+          lowFpsStrikes = 0;
+        }
+        fpsFrames = 0;
+        fpsAccum = 0;
+      }
+
+      if (isTransitioning) {
+        transitionElapsed += dt;
+        const p = clamp(transitionElapsed / TRANSITION_DURATION, 0, 1);
+        uniforms.uProgress.value = p;
+        uniforms.uStreak.value = Math.sin(p * Math.PI) * 0.14;
+        if (p >= 1.0) {
+          isTransitioning = false;
+          uniforms.uStreak.value = 0.0;
+        }
+      }
+
+      uniforms.uMouseActive.value = lerp(uniforms.uMouseActive.value, mouseTargetActive, 0.12);
+      if (uniforms.uMouseActive.value > 0.01 && (pointerMoved || controls.autoRotate)) {
+        hitPlane.normal.copy(camera.position).normalize();
+        hitPlane.constant = 0;
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
+          uniforms.uMouse3D.value.lerp(hitPoint, 0.22);
+        }
+        pointerMoved = false;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
