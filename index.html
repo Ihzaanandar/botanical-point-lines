@@ -1,13 +1,17 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#020203" />
   <title>Botanical Point Lines</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@300;400;500&display=swap"
+    rel="stylesheet" />
   <style>
     :root {
       --bg-core: #020203;
@@ -25,13 +29,16 @@
       --font-display: 'Space Grotesk', 'Inter', sans-serif;
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
 
-    html, body {
+    html,
+    body {
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -314,6 +321,7 @@
         padding: 9px 16px;
         font-size: 13px;
       }
+
       .util-btn {
         width: 40px;
         height: 40px;
@@ -345,9 +353,19 @@
     }
 
     @media (max-height: 500px) and (orientation: landscape) {
-      .header-label { top: 12px; font-size: 10px; }
-      .controls-bar { bottom: 10px; }
-      .util-actions { top: 10px; bottom: auto; }
+      .header-label {
+        top: 12px;
+        font-size: 10px;
+      }
+
+      .controls-bar {
+        bottom: 10px;
+      }
+
+      .util-actions {
+        top: 10px;
+        bottom: auto;
+      }
     }
   </style>
 
@@ -360,6 +378,7 @@
     }
   </script>
 </head>
+
 <body class="intro-active">
   <div id="canvas-container"></div>
   <div class="vignette"></div>
@@ -369,7 +388,7 @@
       <p class="welcome-text">
         “Hello, these flowers are for you.<br />
         Maybe another day, I can give you real flowers again.” <br>
-        - Ihzaanandar  
+        - Ihzaanandar
       </p>
       <button class="welcome-btn" id="welcome-btn" type="button">Open Flowers</button>
     </div>
@@ -381,13 +400,15 @@
   <nav class="controls-bar ui-stage" id="controls-bar" aria-label="Pilih bunga"></nav>
 
   <div class="util-actions ui-stage">
-    <button class="util-btn active" id="btn-autorotate" type="button" title="Putar otomatis" aria-label="Putar otomatis" aria-pressed="true">
+    <button class="util-btn active" id="btn-autorotate" type="button" title="Putar otomatis" aria-label="Putar otomatis"
+      aria-pressed="true">
       <svg viewBox="0 0 24 24">
         <path d="M21 12a9 9 0 1 1-2.64-6.36" />
         <polyline points="21 3 21 9 15 9" />
       </svg>
     </button>
-    <button class="util-btn" id="btn-screenshot" type="button" title="Simpan PNG" aria-label="Simpan tangkapan layar PNG">
+    <button class="util-btn" id="btn-screenshot" type="button" title="Simpan PNG"
+      aria-label="Simpan tangkapan layar PNG">
       <svg viewBox="0 0 24 24">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
         <polyline points="7 10 12 15 17 10" />
@@ -1765,4 +1786,5 @@
     animate();
   </script>
 </body>
+
 </html>
